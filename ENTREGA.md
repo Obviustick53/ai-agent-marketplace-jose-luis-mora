@@ -1,9 +1,10 @@
 # Ficha de entrega
 
-- **Grupo e integrantes** — por diligenciar con los datos del equipo.
+- **Nombre del grupo** — Grupo Jose Luis Mora.
+- **Integrantes** — Jose Luis Mora Serrano.
 - **Caso** — AI Agent Marketplace.
 - **Fecha límite actualizada** — 3 de diciembre de 2026.
-- **Versión** — registrar la revisión de Git o la huella del ZIP que se comparta.
+- **Versión** — `v1.0.0`.
 
 ## Arranque
 

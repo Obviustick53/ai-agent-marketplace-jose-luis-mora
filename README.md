@@ -1,4 +1,4 @@
-# AI Agent Marketplace
+# AI Agent Marketplace - Jose Luis Mora
 
 Aplicación de Seguridad en Software para publicar agentes de IA, ejecutarlos con créditos ficticios y programar invocaciones. El proyecto conserva la interfaz Vue y Bootstrap servida por nginx, Flask con Gunicorn, MySQL 8.4, los robots C++, Mailpit y el simulador de OpenRouter.
 
@@ -60,10 +60,10 @@ La URL del proveedor se configura únicamente en el servidor. El arranque acadé
 
 ## Entrega
 
-Diligencia los datos del grupo en [ENTREGA.md](ENTREGA.md). Para generar una copia ZIP de la versión que se entregará, usa el identificador del grupo.
+Consulta los datos del grupo y la versión en [ENTREGA.md](ENTREGA.md). Para generar una copia ZIP del código fuente, usa el identificador del grupo.
 
 ```bash
-python scripts/empaquetar.py --grupo grupo03
+python scripts/empaquetar.py --grupo grupo-jose-luis-mora
 ```
 
 El script escribe el ZIP y un archivo `.sha256` en `entregas/`. El `.env`, los metadatos de Git, las dependencias instaladas y los compilados quedan excluidos. La [guía para el equipo auditor](GUIA_AUDITOR.md) describe cómo levantar la misma versión.
