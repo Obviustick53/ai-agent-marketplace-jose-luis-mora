@@ -1,0 +1,125 @@
+:root {
+  --fondo: #f3f5fa;
+  --tinta: #17254a;
+  --borde: #dce3ef;
+  --acento: #3c49b1;
+  --muted: #51617e;
+}
+
+body {
+  background: var(--fondo);
+  color: var(--tinta);
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+
+.cabecera {
+  background: #fff;
+  border-bottom: 1px solid var(--borde);
+}
+.barra {
+  min-height: 4.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 1.5rem;
+}
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  flex: 0 0 auto;
+  color: var(--tinta);
+  font-size: 1.05rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+.marca-simbolo {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: .55rem;
+  background: var(--acento);
+  color: #fff;
+  font-size: .8rem;
+}
+.barra nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .9rem;
+}
+.barra nav a {
+  color: var(--muted);
+  padding-block: .45rem;
+  font-size: .9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.barra nav a:hover, .barra nav a.router-link-active { color: var(--acento); }
+.cuenta-nav { flex: 0 0 auto; }
+.btn-primary {
+  --bs-btn-bg: #3c49b1;
+  --bs-btn-border-color: #3c49b1;
+  --bs-btn-hover-bg: #303d96;
+  --bs-btn-hover-border-color: #303d96;
+  --bs-btn-active-bg: #293582;
+  --bs-btn-active-border-color: #293582;
+  --bs-btn-disabled-bg: #5863b8;
+  --bs-btn-disabled-border-color: #5863b8;
+}
+
+.hero {
+  border-radius: 1.1rem;
+  padding: clamp(1.5rem, 5vw, 3.2rem);
+  color: #fff;
+  background: linear-gradient(132deg, #192752, #3948a6);
+}
+.hero p { color: #e0e5fa; }
+.hero .form-control { border-color: transparent; }
+.superficie {
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: .85rem;
+  padding: clamp(1rem, 2.6vw, 1.7rem);
+}
+.agente-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  height: 100%;
+}
+.agente-tarjeta h2 { overflow-wrap: anywhere; }
+.agente-tarjeta .accion { margin-top: auto; }
+.dato { color: var(--muted); }
+.etiqueta {
+  display: inline-block;
+  border-radius: .38rem;
+  background: #eaf0fe;
+  color: #304295;
+  font-size: .82rem;
+  font-weight: 650;
+  padding: .23rem .55rem;
+}
+.monto { font-variant-numeric: tabular-nums; }
+.form-label { font-weight: 600; }
+.respuesta {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+code { overflow-wrap: anywhere; color: #293c92; }
+.table > :not(caption) > * > * { padding: .7rem .6rem; }
+.table th { white-space: nowrap; }
+:focus-visible {
+  outline: 2px solid #4b56b9;
+  outline-offset: 2px;
+}
+
+@media (max-width: 991px) {
+  .barra { flex-wrap: wrap; gap: .5rem; padding-block: .7rem; }
+  .barra nav { order: 3; width: 100%; }
+}
+@media (max-width: 420px) {
+  .barra { column-gap: .35rem; }
+  .cuenta-nav .btn { padding-inline: .38rem; }
+}

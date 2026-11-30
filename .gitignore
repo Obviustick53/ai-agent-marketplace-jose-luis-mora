@@ -1,0 +1,21 @@
+# Dependencias y compilados
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.venv/
+venv/
+worker/robot
+.pytest_cache/
+
+# Entregas generadas
+entregas/
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

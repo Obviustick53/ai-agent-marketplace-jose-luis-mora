@@ -1,0 +1,129 @@
+name: marketplace-seguridad
+
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  environment: &backend-environment
+    CASO: ${CASO:-marketplace}
+    DB_HOST: db
+    DB_USER: ${MYSQL_USER:-marketplace}
+    DB_PASSWORD: ${MYSQL_PASSWORD:?genere .env con python scripts/configurar.py}
+    MYSQL_DATABASE: ${MYSQL_DATABASE:-app}
+    SECRET_KEY: ${SECRET_KEY:?genere .env con python scripts/configurar.py}
+    MAIL_ENCRYPTION_KEY: ${MAIL_ENCRYPTION_KEY:?genere .env con python scripts/configurar.py}
+    WORKER_TOKEN: ${WORKER_TOKEN:?genere .env con python scripts/configurar.py}
+    SMTP_HOST: mailpit
+    MAILPIT_PORT: ${MAILPIT_PORT:-8025}
+    EXTERNAL_API_BASE_URL: ${EXTERNAL_API_BASE_URL:-}
+    EXTERNAL_API_KEY: ${EXTERNAL_API_KEY:-simulada}
+
+x-worker: &worker
+  build: ./worker
+  depends_on:
+    backend:
+      condition: service_healthy
+  init: true
+  restart: unless-stopped
+
+x-worker-environment: &worker-environment
+  BACKEND_URL: http://backend:8000
+  WORKER_TOKEN: ${WORKER_TOKEN:?genere .env con python scripts/configurar.py}
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?genere .env con python scripts/configurar.py}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-app}
+      MYSQL_USER: ${MYSQL_USER:-marketplace}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?genere .env con python scripts/configurar.py}
+    volumes:
+      - db-datos:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.31.1
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    restart: unless-stopped
+
+  mock-api:
+    build: ./mock-api
+    restart: unless-stopped
+
+  seed:
+    <<: *backend
+    command: ["python", "-m", "app.seed"]
+    environment:
+      <<: *backend-environment
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@marketplace.test}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?genere .env con python scripts/configurar.py}
+      SEED_PASSWORD: ${SEED_PASSWORD:?genere .env con python scripts/configurar.py}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    <<: *backend
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+      mock-api:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/salud', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
+  worker:
+    <<: *worker
+    environment:
+      <<: *worker-environment
+      WORKER_TAREA: despacho
+      WORKER_INTERVAL_SECONDS: 1
+
+  worker-aprobacion:
+    <<: *worker
+    environment:
+      <<: *worker-environment
+      WORKER_TAREA: aprobacion
+      WORKER_INTERVAL_SECONDS: 60
+
+  worker-ejecucion:
+    <<: *worker
+    environment:
+      <<: *worker-environment
+      WORKER_TAREA: ejecucion
+      WORKER_INTERVAL_SECONDS: 1
+
+  worker-correo:
+    <<: *worker
+    environment:
+      <<: *worker-environment
+      WORKER_TAREA: correo
+      WORKER_INTERVAL_SECONDS: 2
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  db-datos:
