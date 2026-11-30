@@ -2,7 +2,7 @@
 """Genera el ZIP de entrega del proyecto y su huella SHA-256.
 
 Uso (desde la raíz del proyecto):
-    python scripts/empaquetar.py --grupo grupo03
+    python scripts/empaquetar.py --grupo grupo-jose-luis-mora
 
 Crea entregas/<grupo>-<fecha>.zip con el código fuente y excluye lo que no
 debe entregarse: .env, dependencias instaladas, compilados y repositorio git.
@@ -27,7 +27,7 @@ DIRECTORIOS_EXCLUIDOS = {
 }
 # Archivos que nunca se incluyen.
 ARCHIVOS_EXCLUIDOS = [".env", ".env.*", "*.pyc", "*.o", ".DS_Store", "Thumbs.db", "*.zip", "*.log", "worker/robot"]
-# Excepción: la plantilla de variables sí se entrega.
+# Se incluye el ejemplo de configuración.
 PERMITIDOS = {".env.example"}
 
 MAX_MB = 50
@@ -45,7 +45,7 @@ def excluido(ruta_relativa: Path) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--grupo", required=True, help="identificador del grupo, por ejemplo grupo03")
+    parser.add_argument("--grupo", required=True, help="identificador del grupo, por ejemplo grupo-jose-luis-mora")
     args = parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", args.grupo):
         print("El identificador del grupo solo admite letras, números, guion y guion bajo.", file=sys.stderr)

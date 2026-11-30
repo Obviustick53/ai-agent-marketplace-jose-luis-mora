@@ -4,7 +4,7 @@
 - **Integrantes** — Jose Luis Mora Serrano.
 - **Caso** — AI Agent Marketplace.
 - **Fecha límite actualizada** — 3 de diciembre de 2026.
-- **Versión** — `v1.0.0`.
+- **Versión** — `v1.0.1`.
 
 ## Arranque
 
