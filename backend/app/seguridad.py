@@ -27,7 +27,10 @@ def hash_password(password: str) -> str:
 def password_valida(guardado: str | None, password: str) -> bool:
     # Hacemos el mismo trabajo para cuentas inexistentes y hashes antiguos de la plantilla.
     valor = guardado if guardado and guardado.startswith("scrypt:") else HASH_REFERENCIA
-    coincide = check_password_hash(valor, password)
+    try:
+        coincide = check_password_hash(valor, password)
+    except (ValueError, UnicodeError):
+        return False
     return bool(guardado and valor == guardado and coincide)
 
 
@@ -108,7 +111,8 @@ def clave_requerida(vista):
             abort(401, description="Se requiere una clave de API válida.")
         g.titular_clave = consultar(
             """SELECT c.id, c.rol FROM cuentas c JOIN perfiles_marketplace p ON p.cuenta_id = c.id
-               WHERE p.clave_api_hash = %s AND c.estado = 'activo' AND c.rol IN ('empresa', 'desarrollador')""",
+               WHERE p.clave_api_hash = %s AND p.clave_api_vence_en > UTC_TIMESTAMP(6)
+                 AND c.estado = 'activo' AND c.rol IN ('empresa', 'desarrollador')""",
             (huella(clave),), uno=True,
         )
         if g.titular_clave is None:
@@ -117,10 +121,28 @@ def clave_requerida(vista):
     return envoltura
 
 
-def limitar(ambito: str, clave: str, maximo: int):
-    """Contabiliza la cuota en MySQL para compartirla entre procesos de Gunicorn."""
+def identificador_limite(ambito: str, clave: str) -> tuple[bytes, int]:
     ventana = int(time.time()) // 60
     firma = hmac.digest(current_app.config["SECRET_KEY"].encode(), f"{ambito}:{clave}".encode(), "sha256")
+    return firma, ventana
+
+
+def _rechazar_por_cuota():
+    abort(429, description="Se alcanzó el límite de solicitudes. Intente de nuevo en un minuto.")
+
+
+def comprobar_limite(ambito: str, clave: str, maximo: int):
+    fila = consultar(
+        "SELECT intentos FROM limites_peticion WHERE huella = %s AND ventana = %s",
+        identificador_limite(ambito, clave), uno=True,
+    )
+    if fila and fila["intentos"] >= maximo:
+        _rechazar_por_cuota()
+
+
+def limitar(ambito: str, clave: str, maximo: int):
+    """Contabiliza la cuota en MySQL para compartirla entre procesos de Gunicorn."""
+    firma, ventana = identificador_limite(ambito, clave)
     with transaccion():
         ejecutar(
             """INSERT INTO limites_peticion (huella, ventana, intentos) VALUES (%s, %s, 1)
@@ -132,4 +154,4 @@ def limitar(ambito: str, clave: str, maximo: int):
             (firma, ventana), uno=True,
         )["intentos"]
     if cantidad > maximo:
-        abort(429, description="Se alcanzó el límite de solicitudes. Intente de nuevo en un minuto.")
+        _rechazar_por_cuota()

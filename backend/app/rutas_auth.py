@@ -2,10 +2,10 @@
 from mysql.connector import IntegrityError
 from flask import Blueprint, abort, current_app, jsonify, request
 
-from . import correo, cuentas, validacion
+from . import confirmaciones, cuentas, validacion
 from .db import auditar, consultar, ejecutar, transaccion
 from .seguridad import (
-    ROLES_NEGOCIO, cerrar_sesion, csrf_token, hash_password, iniciar_sesion,
+    ROLES_NEGOCIO, cerrar_sesion, comprobar_limite, csrf_token, hash_password, iniciar_sesion,
     limitar, password_valida, rol_requerido, usuario_actual,
 )
 
@@ -41,44 +41,75 @@ def registro():
         if referrer is None:
             abort(422, description="El código de referido no es válido.")
 
-    try:
-        with transaccion():
+    with transaccion():
+        try:
             cuenta_id = ejecutar(
                 """INSERT INTO cuentas (nombre, email, password_hash, rol, estado)
                    VALUES (%s, %s, %s, %s, 'pendiente')""",
                 (nombre, email, password_hash, rol),
             )
+        except IntegrityError as error:
+            if error.errno != 1062:
+                raise
+        else:
             cuentas.preparar_perfil(cuenta_id, presentacion, referrer["cuenta_id"] if referrer else None)
-            correo.encolar(
-                cuenta_id, "registro", email, "Solicitud de registro recibida",
-                "Tu cuenta quedó pendiente de aprobación. Recibirás un correo cuando se revise.",
-            )
+            confirmaciones.enviar(cuenta_id, email)
             auditar("cuenta_registrada", cuenta_id, cuenta_id)
-    except IntegrityError as error:
-        if error.errno == 1062:
-            abort(409, description="El correo ya tiene una cuenta registrada.")
-        raise
-    return jsonify(mensaje="Solicitud registrada. Te avisaremos por correo cuando sea revisada."), 201
+    return jsonify(mensaje="Si la solicitud requiere confirmación, recibirás un enlace en el correo indicado."), 202
+
+
+@bp.post("/confirmar")
+def confirmar():
+    limitar("confirmar-correo", request.remote_addr or "local", 20)
+    datos = validacion.objeto()
+    password = datos.get("password")
+    if not isinstance(password, str) or not 1 <= len(password) <= 128:
+        abort(422, description="Indica la contraseña del registro.")
+    confirmaciones.confirmar(datos.get("token"), password)
+    return jsonify(mensaje="Correo confirmado. Tu solicitud está lista para revisión.")
+
+
+@bp.post("/confirmacion/reenviar")
+def reenviar_confirmacion():
+    limitar("reenviar-confirmacion", request.remote_addr or "local", 8)
+    datos = validacion.objeto()
+    email = validacion.correo(datos.get("email"))
+    password = datos.get("password")
+    if not isinstance(password, str) or not 1 <= len(password) <= 128:
+        abort(422, description="Indique el correo y la contraseña del registro.")
+    cuenta = consultar("SELECT id, password_hash FROM cuentas WHERE email = %s", (email,), uno=True)
+    coincide = password_valida(cuenta["password_hash"] if cuenta else None, password)
+    if coincide:
+        with transaccion():
+            pendiente = consultar(
+                """SELECT c.id FROM cuentas c JOIN perfiles_marketplace p ON p.cuenta_id = c.id
+                   WHERE c.id = %s AND c.estado = 'pendiente' AND p.correo_confirmado_en IS NULL
+                   FOR UPDATE""",
+                (cuenta["id"],), uno=True,
+            )
+            if pendiente:
+                confirmaciones.enviar(pendiente["id"], email)
+    return jsonify(mensaje="Si la solicitud admite un nuevo enlace, lo recibirás por correo."), 202
 
 
 @bp.post("/ingresar")
 def ingresar():
-    limitar("ingreso-ip", request.remote_addr or "local", 30)
+    origen = request.remote_addr or "local"
+    limitar("ingreso-ip", origen, 30)
     datos = validacion.objeto()
     email = validacion.correo(datos.get("email"))
-    limitar("ingreso-cuenta", email, 8)
+    par = f"{origen}\0{email}"
+    comprobar_limite("ingreso-invalido", par, 8)
     password = datos.get("password")
-    if not isinstance(password, str) or not 1 <= len(password) <= 128:
-        abort(401, description="Correo o contraseña incorrectos.")
-    cuenta = consultar(
-        "SELECT id, password_hash, estado FROM cuentas WHERE email = %s",
-        (email,), uno=True,
-    )
-    try:
+    coincide = False
+    if isinstance(password, str) and 1 <= len(password) <= 128:
+        cuenta = consultar(
+            "SELECT id, password_hash, estado FROM cuentas WHERE email = %s",
+            (email,), uno=True,
+        )
         coincide = password_valida(cuenta["password_hash"] if cuenta else None, password)
-    except (ValueError, UnicodeError):
-        coincide = False
     if not coincide:
+        limitar("ingreso-invalido", par, 8)
         abort(401, description="Correo o contraseña incorrectos.")
     if cuenta["estado"] != "activo":
         aborto = "Tu cuenta está pendiente de aprobación." if cuenta["estado"] == "pendiente" else "Tu cuenta no está activa."
@@ -99,10 +130,16 @@ def yo():
     return jsonify(usuario=usuario_actual(), csrf_token=csrf_token())
 
 
-@bp.post("/clave")
+@bp.route("/clave", methods=["POST", "DELETE"])
 @rol_requerido(*ROLES_NEGOCIO)
-def nueva_clave():
+def cambiar_clave():
     cuenta_id = usuario_actual()["id"]
     limitar("rotacion-clave", str(cuenta_id), 4)
-    cuentas.rotar_clave(cuenta_id)
-    return jsonify(mensaje="Se emitió una nueva clave. Revisa Mailpit.")
+    password = validacion.objeto().get("password")
+    if not isinstance(password, str) or not 1 <= len(password) <= 128:
+        abort(422, description="Confirma la contraseña de la cuenta.")
+    if request.method == "DELETE":
+        cuentas.cambiar_clave(cuenta_id, password, revocar=True)
+        return jsonify(mensaje="Clave revocada.")
+    clave = cuentas.cambiar_clave(cuenta_id, password)
+    return jsonify(clave=clave, mensaje="Copia la clave. Solo se muestra al emitirla.")

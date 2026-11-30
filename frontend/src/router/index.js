@@ -5,6 +5,7 @@ import InicioView from "@/views/InicioView.vue";
 import AgenteView from "@/views/AgenteView.vue";
 import IngresarView from "@/views/IngresarView.vue";
 import RegistroView from "@/views/RegistroView.vue";
+import ConfirmarCorreoView from "@/views/ConfirmarCorreoView.vue";
 import PanelView from "@/views/PanelView.vue";
 import HistorialView from "@/views/HistorialView.vue";
 import ProgramacionesView from "@/views/ProgramacionesView.vue";
@@ -21,6 +22,7 @@ const router = createRouter({
     { path: "/catalogo/:id", name: "agente", component: AgenteView },
     { path: "/ingresar", name: "ingresar", component: IngresarView },
     { path: "/registro", name: "registro", component: RegistroView },
+    { path: "/confirmar", name: "confirmar", component: ConfirmarCorreoView },
     { path: "/panel", name: "panel", component: PanelView, meta: { sesion: true } },
     { path: "/ejecuciones", name: "historial", component: HistorialView, meta: { sesion: true, negocio: true } },
     { path: "/programaciones", name: "programaciones", component: ProgramacionesView, meta: { sesion: true, negocio: true } },

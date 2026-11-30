@@ -46,6 +46,12 @@ def ejecutar(sql: str, parametros: tuple = ()):
         return cursor.lastrowid
 
 
+def actualizar(sql: str, parametros: tuple = ()) -> int:
+    with conexion().cursor() as cursor:
+        cursor.execute(sql, parametros)
+        return cursor.rowcount
+
+
 def auditar(accion: str, recurso_id: int, actor_id: int | None = None):
     ejecutar(
         "INSERT INTO eventos (actor_id, accion, recurso_id) VALUES (%s, %s, %s)",

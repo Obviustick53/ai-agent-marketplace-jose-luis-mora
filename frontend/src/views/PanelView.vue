@@ -1,23 +1,22 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 import { api } from "@/api";
 import { negocio, roles } from "@/formato";
 import { sesion } from "@/sesion";
 
 const cuenta = ref(null);
 const nombre = ref("");
-const puerto = ref(8025);
+const password = ref("");
+const clave = ref("");
 const mensaje = ref("");
 const error = ref("");
 const ocupado = ref(false);
-const urlBuzon = computed(() => "http://" + window.location.hostname + ":" + puerto.value);
 
 onMounted(async () => {
   try {
-    const [perfil, config] = await Promise.all([api("/perfil"), api("/config")]);
+    const perfil = await api("/perfil");
     cuenta.value = perfil.cuenta;
     nombre.value = perfil.cuenta.nombre;
-    puerto.value = config.puerto_buzon;
   } catch (e) {
     error.value = e.message;
   }
@@ -38,14 +37,18 @@ async function guardarPerfil() {
   }
 }
 
-async function rotar() {
+async function cambiarClave(metodo) {
   ocupado.value = true;
-  mensaje.value = error.value = "";
+  mensaje.value = error.value = clave.value = "";
   try {
-    mensaje.value = (await api("/auth/clave", { metodo: "POST" })).mensaje;
+    const resultado = await api("/auth/clave", { metodo, cuerpo: { password: password.value } });
+    cuenta.value.clave_activa = metodo === "POST";
+    mensaje.value = resultado.mensaje;
+    clave.value = resultado.clave || "";
   } catch (e) {
     error.value = e.message;
   } finally {
+    password.value = "";
     ocupado.value = false;
   }
 }
@@ -71,13 +74,22 @@ async function rotar() {
     <div v-if="negocio(cuenta.rol)" class="col-lg-6 d-grid gap-3">
       <section class="superficie">
         <h2 class="h5 fw-bold">Credencial de API</h2>
-        <p>Consulta la clave de {{ cuenta.email }} en el <a :href="urlBuzon" target="_blank" rel="noopener noreferrer">buzón de pruebas</a>.</p>
-        <button class="btn btn-outline-primary" :disabled="ocupado" @click="rotar">Rotar clave y enviar correo</button>
-        <p class="form-text mb-0">La clave anterior deja de funcionar cuando se emite una nueva.</p>
+        <form @submit.prevent="cambiarClave('POST')">
+          <label for="password-clave" class="form-label">Confirma tu contraseña</label>
+          <input id="password-clave" v-model="password" class="form-control mb-3" type="password" maxlength="128" autocomplete="current-password" required />
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-outline-primary" :disabled="ocupado">{{ cuenta.clave_activa ? "Rotar clave" : "Emitir clave" }}</button>
+            <button v-if="cuenta.clave_activa" type="button" class="btn btn-outline-danger" :disabled="ocupado || !password" @click="cambiarClave('DELETE')">Revocar clave</button>
+          </div>
+        </form>
+        <div v-if="clave" class="mt-3">
+          <label for="clave-emitida" class="form-label">Clave de API emitida</label>
+          <input id="clave-emitida" :value="clave" class="form-control font-monospace" readonly @focus="$event.target.select()" />
+        </div>
       </section>
       <section class="superficie">
         <h2 class="h5 fw-bold">Referidos</h2>
-        <p class="dato">Comparte este código. Recibes USD 5 en créditos por cada referido que completa el registro y es aprobado.</p>
+        <p class="dato">Recibes USD 5 en créditos por cada referido que confirma su correo y es aprobado.</p>
         <code class="fs-5">{{ cuenta.codigo_referido }}</code>
       </section>
     </div>

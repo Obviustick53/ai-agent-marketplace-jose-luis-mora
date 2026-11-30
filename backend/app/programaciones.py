@@ -1,10 +1,23 @@
 """Programaciones recurrentes y disparos por umbral de saldo."""
 from datetime import timedelta
 
-from flask import abort
+from flask import abort, current_app
+from werkzeug.exceptions import TooManyRequests
 
 from . import catalogo, creditos, ejecuciones, validacion
 from .db import ahora_utc, consultar, ejecutar, transaccion
+
+
+def _comprobar_cupo(cuenta_id: int):
+    consultar("SELECT tipo FROM cupos WHERE tipo = 'programaciones' FOR UPDATE", uno=True)
+    cupo = consultar(
+        """SELECT COUNT(*) AS total, COUNT(CASE WHEN cuenta_id = %s THEN 1 END) AS cuenta
+           FROM programaciones WHERE activa = 1""",
+        (cuenta_id,), uno=True,
+    )
+    if (cupo["cuenta"] >= current_app.config["PROGRAMACIONES_MAX_CUENTA"]
+            or cupo["total"] >= current_app.config["PROGRAMACIONES_MAX_TOTAL"]):
+        abort(429, description="Se alcanzó el cupo de programaciones activas.")
 
 
 def listar(cuenta_id: int):
@@ -44,6 +57,7 @@ def crear(cuenta_id: int, datos: dict, identificador: str):
             if parametros != (agente_id, tipo, prompt, intervalo, umbral):
                 abort(409, description="La clave de la operación ya identifica otra programación.")
             return anterior["id"], False
+        _comprobar_cupo(cuenta_id)
         proxima = ahora_utc() + timedelta(seconds=intervalo or 0)
         programacion_id = ejecutar(
             """INSERT INTO programaciones
@@ -64,6 +78,8 @@ def cambiar_estado(cuenta_id: int, programacion_id: int, activa: bool):
         if fila is None:
             abort(404, description="La programación no existe.")
         if bool(fila["activa"]) != activa:
+            if activa:
+                _comprobar_cupo(cuenta_id)
             proxima = ahora_utc() + timedelta(seconds=fila["intervalo_segundos"] or 0)
             ejecutar(
                 """UPDATE programaciones SET activa = %s, proxima_en = %s, ultimo_estado = %s WHERE id = %s""",
@@ -108,9 +124,14 @@ def _evaluar(programacion_id: int) -> bool:
             nuevo_estado = "saldo_insuficiente"
         elif se_cumple:
             identificador = f"programa:{programacion_id}:{fila['proxima_en'].isoformat()}"
-            ejecuciones.encolar(agente, caja, fila["prompt"], identificador, fila["tipo"], programacion_id)
-            nuevo_estado = "en_cola"
-            armada = False if fila["tipo"] == "condicional" else armada
+            try:
+                ejecuciones.encolar(agente, caja, fila["prompt"], identificador, fila["tipo"], programacion_id)
+            except TooManyRequests:
+                nuevo_estado = "cupo_agotado"
+            else:
+                nuevo_estado = "en_cola"
+                if fila["tipo"] == "condicional":
+                    armada = False
         ejecutar(
             """UPDATE programaciones SET proxima_en = %s, armada = %s, ultimo_estado = %s WHERE id = %s""",
             (proxima, armada, nuevo_estado, programacion_id),
