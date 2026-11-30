@@ -95,7 +95,7 @@ async function ejecutar() {
           <div class="mb-3">
             <label class="form-label" for="clave">Clave de API</label>
             <input id="clave" v-model="clave" type="password" class="form-control" placeholder="mkt_…" autocomplete="off" maxlength="80" required />
-            <div class="form-text">Usa la clave que recibiste en el buzón de pruebas.</div>
+            <div class="form-text">Emite o rota tu clave en <RouterLink :to="{ name: 'panel' }">Mi cuenta</RouterLink>.</div>
           </div>
           <div class="d-flex flex-wrap gap-2">
             <button class="btn btn-primary" :disabled="enviando">{{ enviando ? "Enviando…" : "Ejecutar" }}</button>

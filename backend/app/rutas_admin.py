@@ -19,7 +19,8 @@ def decision() -> bool:
 @rol_requerido("admin")
 def solicitudes_cuentas():
     filas = consultar(
-        """SELECT c.id, c.nombre, c.email, c.rol, c.creado_en, p.presentacion
+        """SELECT c.id, c.nombre, c.email, c.rol, c.creado_en, p.presentacion,
+                  p.correo_confirmado_en IS NOT NULL AS correo_confirmado
            FROM cuentas c JOIN perfiles_marketplace p ON p.cuenta_id = c.id
            WHERE c.estado = 'pendiente' ORDER BY c.id LIMIT 100"""
     )

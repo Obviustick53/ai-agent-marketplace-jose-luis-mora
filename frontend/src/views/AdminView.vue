@@ -71,9 +71,10 @@ onMounted(cargar);
           <li v-for="cuenta in cuentas" :key="cuenta.id" class="list-group-item px-0 py-3">
             <strong>{{ cuenta.nombre }}</strong>
             <div class="small dato">{{ cuenta.email }} · {{ roles[cuenta.rol] }} · {{ fecha(cuenta.creado_en) }}</div>
+            <div class="small dato">{{ cuenta.correo_confirmado ? "Correo confirmado" : "Pendiente de confirmar correo" }}</div>
             <p class="mt-2 mb-2 respuesta">{{ cuenta.presentacion || "Sin presentación." }}</p>
             <div class="d-flex gap-2">
-              <button class="btn btn-sm btn-primary" :disabled="ocupado" @click="decidir('cuentas', cuenta.id, true)">Aprobar<span class="visually-hidden"> {{ cuenta.nombre }}</span></button>
+              <button class="btn btn-sm btn-primary" :disabled="ocupado || !cuenta.correo_confirmado" @click="decidir('cuentas', cuenta.id, true)">Aprobar<span class="visually-hidden"> {{ cuenta.nombre }}</span></button>
               <button class="btn btn-sm btn-outline-danger" :disabled="ocupado" @click="decidir('cuentas', cuenta.id, false)">Rechazar<span class="visually-hidden"> {{ cuenta.nombre }}</span></button>
             </div>
           </li>

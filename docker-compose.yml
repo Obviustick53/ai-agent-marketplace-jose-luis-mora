@@ -7,14 +7,23 @@ x-backend: &backend
   environment: &backend-environment
     CASO: ${CASO:-marketplace}
     DB_HOST: db
-    DB_USER: ${MYSQL_USER:-marketplace}
-    DB_PASSWORD: ${MYSQL_PASSWORD:?genere .env con python scripts/configurar.py}
+    DB_USER: marketplace_operacion
+    DB_PASSWORD: ${MYSQL_APP_PASSWORD:?actualice .env con python scripts/configurar.py}
     MYSQL_DATABASE: ${MYSQL_DATABASE:-app}
     SECRET_KEY: ${SECRET_KEY:?genere .env con python scripts/configurar.py}
     MAIL_ENCRYPTION_KEY: ${MAIL_ENCRYPTION_KEY:?genere .env con python scripts/configurar.py}
     WORKER_TOKEN: ${WORKER_TOKEN:?genere .env con python scripts/configurar.py}
+    COLA_MAX_TOTAL: ${COLA_MAX_TOTAL:-60}
+    COLA_MAX_CUENTA: ${COLA_MAX_CUENTA:-6}
+    COLA_VIGENCIA_SEGUNDOS: ${COLA_VIGENCIA_SEGUNDOS:-120}
+    PROGRAMACIONES_MAX_TOTAL: ${PROGRAMACIONES_MAX_TOTAL:-300}
+    PROGRAMACIONES_MAX_CUENTA: ${PROGRAMACIONES_MAX_CUENTA:-12}
+    WEB_PORT: ${WEB_PORT:-8080}
+    MARKETPLACE_ORIGEN: ${MARKETPLACE_ORIGEN:-}
+    COOKIE_SECURA: ${COOKIE_SECURA:-0}
+    CONFIRMACION_VIGENCIA_SEGUNDOS: ${CONFIRMACION_VIGENCIA_SEGUNDOS:-1800}
+    CLAVE_API_VIGENCIA_DIAS: ${CLAVE_API_VIGENCIA_DIAS:-90}
     SMTP_HOST: mailpit
-    MAILPIT_PORT: ${MAILPIT_PORT:-8025}
     EXTERNAL_API_BASE_URL: ${EXTERNAL_API_BASE_URL:-}
     EXTERNAL_API_KEY: ${EXTERNAL_API_KEY:-simulada}
 
@@ -35,13 +44,17 @@ services:
     image: mysql:8.4
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?genere .env con python scripts/configurar.py}
+      MYSQL_ROOT_HOST: localhost
       MYSQL_DATABASE: ${MYSQL_DATABASE:-app}
-      MYSQL_USER: ${MYSQL_USER:-marketplace}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?genere .env con python scripts/configurar.py}
     volumes:
       - db-datos:/var/lib/mysql
+      - db-socket:/var/run/mysqld
     healthcheck:
-      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h 127.0.0.1 -u \"$$MYSQL_USER\" \"$$MYSQL_DATABASE\" -e 'SELECT 1' >/dev/null"]
+      test:
+        - CMD-SHELL
+        - >-
+          mysqladmin --protocol=TCP -h 127.0.0.1 --connect-timeout=2 ping >/dev/null 2>&1 &&
+          MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql --protocol=SOCKET -u root "$$MYSQL_DATABASE" -e 'SELECT 1' >/dev/null
       interval: 5s
       timeout: 5s
       retries: 30
@@ -50,8 +63,9 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.31.1
-    ports:
-      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    environment:
+      MP_UI_AUTH: "operador:${MAILPIT_PASSWORD:?actualice .env con python scripts/configurar.py}"
+      MP_ALLOWED_HOSTS: mailpit.localhost
     restart: unless-stopped
 
   mock-api:
@@ -63,12 +77,20 @@ services:
     command: ["python", "-m", "app.seed"]
     environment:
       <<: *backend-environment
+      DB_HOST: localhost
+      DB_SOCKET: /var/run/mysqld/mysqld.sock
+      DB_USER: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?genere .env con python scripts/configurar.py}
+      MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD:?actualice .env con python scripts/configurar.py}
+      MYSQL_USUARIO_ANTERIOR: ${MYSQL_USER:-marketplace}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@marketplace.test}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?genere .env con python scripts/configurar.py}
       SEED_PASSWORD: ${SEED_PASSWORD:?genere .env con python scripts/configurar.py}
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      - db-socket:/var/run/mysqld
     restart: "no"
 
   backend:
@@ -120,6 +142,7 @@ services:
     build: ./frontend
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:80"
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
     depends_on:
       backend:
         condition: service_healthy
@@ -127,3 +150,4 @@ services:
 
 volumes:
   db-datos:
+  db-socket:

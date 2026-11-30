@@ -25,6 +25,7 @@ export function negocio(rol) {
 }
 
 export const estados = {
+  cupo_agotado: "Cupo de ejecuciones agotado",
   pendiente: "Pendiente",
   aprobado: "Aprobado",
   rechazado: "Rechazado",

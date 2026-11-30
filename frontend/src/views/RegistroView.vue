@@ -43,6 +43,7 @@ async function registrar() {
     <div v-if="mensaje">
       <p class="alert alert-success" role="status">{{ mensaje }}</p>
       <RouterLink class="btn btn-outline-primary" :to="{ name: 'ingresar' }">Ir a ingresar</RouterLink>
+      <RouterLink class="btn btn-link" :to="{ name: 'confirmar' }">Solicitar otro enlace</RouterLink>
     </div>
     <form v-else @submit.prevent="registrar">
       <div class="mb-3">
@@ -74,6 +75,7 @@ async function registrar() {
         <input id="referido" v-model="formulario.referido" class="form-control" maxlength="16" />
       </div>
       <button class="btn btn-primary" :disabled="enviando || !roles.length">{{ enviando ? "Registrando…" : "Solicitar registro" }}</button>
+      <RouterLink class="btn btn-link" :to="{ name: 'confirmar' }">Solicitar otro enlace</RouterLink>
     </form>
   </section>
 </template>

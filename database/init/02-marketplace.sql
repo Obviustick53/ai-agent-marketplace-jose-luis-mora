@@ -17,6 +17,13 @@ CREATE TABLE IF NOT EXISTS sesiones_web (
     INDEX ix_sesiones_vence (vence_en)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS confirmaciones_correo (
+    cuenta_id BIGINT UNSIGNED PRIMARY KEY,
+    huella BINARY(32) NOT NULL UNIQUE,
+    vence_en DATETIME(6) NOT NULL,
+    FOREIGN KEY (cuenta_id) REFERENCES cuentas(id)
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS limites_peticion (
     huella BINARY(32) NOT NULL,
     ventana BIGINT UNSIGNED NOT NULL,
@@ -126,7 +133,7 @@ CREATE TABLE IF NOT EXISTS ejecuciones (
 CREATE TABLE IF NOT EXISTS correos_pendientes (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     cuenta_id BIGINT UNSIGNED NOT NULL,
-    tipo ENUM('registro','clave','rechazo') NOT NULL,
+    tipo ENUM('registro','aprobacion','rechazo') NOT NULL,
     cifrado VARBINARY(4096) NOT NULL,
     reintentar_en DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     INDEX ix_correo_reintentar (reintentar_en, id),
@@ -141,3 +148,9 @@ CREATE TABLE IF NOT EXISTS eventos (
     creado_en DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     FOREIGN KEY (actor_id) REFERENCES cuentas(id)
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS cupos (
+    tipo ENUM('ejecuciones','programaciones') PRIMARY KEY
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO cupos (tipo) VALUES ('ejecuciones'), ('programaciones');

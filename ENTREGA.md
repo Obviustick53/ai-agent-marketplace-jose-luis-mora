@@ -4,7 +4,7 @@
 - **Integrantes** — Jose Luis Mora Serrano.
 - **Caso** — AI Agent Marketplace.
 - **Fecha límite actualizada** — 3 de diciembre de 2026.
-- **Versión** — `v1.0.2`.
+- **Versión auditada** — `v1.0.2`. La revisión local de remediación parte de esta versión.
 
 ## Arranque
 
@@ -13,7 +13,7 @@ python scripts/configurar.py
 docker compose up --build -d
 ```
 
-Abre [Marketplace](http://127.0.0.1:8080) y [Mailpit](http://127.0.0.1:8025). El [README](README.md) contiene el recorrido y [GUIA_AUDITOR.md](GUIA_AUDITOR.md) explica la revisión desde una copia limpia.
+Abre [Marketplace](http://127.0.0.1:8080) y [Mailpit](http://mailpit.localhost:8025). El equipo evaluador accede al buzón con el usuario `operador` y `MAILPIT_PASSWORD`. Emite la clave de API desde **Mi cuenta** después de ingresar y confirmar la contraseña. Consulta el [README](README.md) y la [guía de revisión](GUIA_AUDITOR.md).
 
 ## Cuentas de prueba
 
@@ -23,17 +23,17 @@ Abre [Marketplace](http://127.0.0.1:8080) y [Mailpit](http://127.0.0.1:8025). El
 | Administración | `admin2@marketplace.test` | `ADMIN_PASSWORD` | Segunda cuenta de revisión |
 | Desarrollador | `dev1@marketplace.test` | `SEED_PASSWORD` | USD 25 y agentes de ejemplo |
 | Desarrollador | `dev2@marketplace.test` | `SEED_PASSWORD` | USD 25 para publicar y ejecutar |
-| Empresa | `empresa1@marketplace.test` | `SEED_PASSWORD` | USD 40, clave y referido |
-| Empresa | `empresa2@marketplace.test` | `SEED_PASSWORD` | USD 40, clave y referido |
-| Empresa pendiente | `pendiente@marketplace.test` | `SEED_PASSWORD` | Perfil breve para revisión manual |
+| Empresa | `empresa1@marketplace.test` | `SEED_PASSWORD` | USD 40 y código de referido |
+| Empresa | `empresa2@marketplace.test` | `SEED_PASSWORD` | USD 40 y código de referido |
+| Empresa pendiente | `pendiente@marketplace.test` | `SEED_PASSWORD` | Confirmación de correo y revisión manual |
 
 ## Estado de los módulos
 
 | Módulo | Estado | Recorrido |
 | --- | --- | --- |
-| Registro y verificación | Completo | Aprobación manual y automática, rechazo, código de referido, crédito y clave en Mailpit |
+| Registro y verificación | Completo | Confirmación de correo, aprobación manual y automática, rechazo y crédito por referido |
 | Catálogo de agentes | Completo | Envío, aprobación, rechazo, búsqueda y endpoint de prueba |
-| Ejecución de agentes | Completo | API key, simulador, reserva y cargo, resultado e historial |
+| Ejecución de agentes | Completo | Clave emitida desde la cuenta, simulador, reserva y cargo, resultado e historial |
 | Ejecuciones programadas | Completo | Ciclo recurrente y por saldo, pausa y reactivación |
 | Transferencias | Completo | Débito, abono, conciliación en ambos historiales e idempotencia |
 

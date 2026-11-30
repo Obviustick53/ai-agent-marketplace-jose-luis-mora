@@ -19,7 +19,6 @@ def config_publica():
     caso = current_app.config["CASO"]
     return jsonify(
         caso="marketplace", nombre=caso["nombre"], roles=caso["roles"],
-        puerto_buzon=current_app.config["MAILPIT_PORT"],
     )
 
 
@@ -28,7 +27,8 @@ def config_publica():
 def perfil():
     usuario = usuario_actual()
     datos = consultar(
-        """SELECT presentacion, codigo_referido, clave_api_hash IS NOT NULL AS clave_activa
+        """SELECT presentacion, codigo_referido, clave_api_vence_en,
+                  clave_api_hash IS NOT NULL AND clave_api_vence_en > UTC_TIMESTAMP(6) AS clave_activa
            FROM perfiles_marketplace WHERE cuenta_id = %s""",
         (usuario["id"],), uno=True,
     ) or {"presentacion": "", "codigo_referido": None, "clave_activa": False}

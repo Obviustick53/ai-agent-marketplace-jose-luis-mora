@@ -2,8 +2,9 @@
 import os
 
 from flask import current_app
+from mysql.connector import Error as ErrorDb
 
-from . import create_app, creditos, cuentas, validacion
+from . import confirmaciones, create_app, creditos, cuentas, migraciones, permisos_db, validacion
 from .config import RAIZ, secreto
 from .db import conexion, consultar, ejecutar, transaccion
 from .seguridad import ROLES_NEGOCIO, hash_password
@@ -37,14 +38,16 @@ def crear_cuenta(datos: dict, password: str) -> int:
             )
         if rol in ROLES_NEGOCIO:
             perfil = consultar(
-                "SELECT clave_api_hash FROM perfiles_marketplace WHERE cuenta_id = %s", (cuenta_id,), uno=True,
+                """SELECT p.correo_confirmado_en, cc.cuenta_id AS confirmacion
+                   FROM perfiles_marketplace p LEFT JOIN confirmaciones_correo cc ON cc.cuenta_id = p.cuenta_id
+                   WHERE p.cuenta_id = %s""", (cuenta_id,), uno=True,
             )
             if perfil is None:
                 cuentas.preparar_perfil(cuenta_id, datos.get("presentacion", "Cuenta ficticia para revisar el marketplace."))
                 if estado == "activo":
                     creditos.movimiento(cuenta_id, datos.get("saldo_centavos", 2500), "saldo_inicial", cuenta_id)
-            if estado == "activo" and (perfil is None or perfil["clave_api_hash"] is None):
-                cuentas.emitir_clave(cuenta_id, email)
+            if estado == "pendiente" and (perfil is None or not (perfil["correo_confirmado_en"] or perfil["confirmacion"])):
+                confirmaciones.enviar(cuenta_id, email)
         return cuenta_id
 
 
@@ -70,10 +73,16 @@ def crear_agentes(autor_id: int):
                 )
 
 
-def main():
-    app = create_app()
-    with app.app_context():
+def instalar():
+    identidad = consultar("SELECT CURRENT_USER() AS usuario", uno=True)["usuario"]
+    if identidad != "root@localhost" or "unix_socket" not in current_app.config["DB"]:
+        raise RuntimeError("Ejecuta la instalación con la identidad root local por el socket de MySQL.")
+    bloqueo = consultar("SELECT GET_LOCK('marketplace_instalacion', 30) AS obtenido", uno=True)
+    if bloqueo["obtenido"] != 1:
+        raise RuntimeError("Hay otra instalación o migración de Marketplace en curso.")
+    try:
         instalar_esquema()
+        migraciones.aplicar()
         password_admin = secreto("ADMIN_PASSWORD", 12)
         administrador = os.environ.get("ADMIN_EMAIL", "admin@marketplace.test")
         respaldo = "admin2@marketplace.test" if administrador.lower() != "admin2@marketplace.test" else "admin-respaldo@marketplace.test"
@@ -85,6 +94,17 @@ def main():
         for datos in current_app.config["CASO"]["cuentas_prueba"]:
             cuenta_demo[datos["email"]] = crear_cuenta(datos, password_demo)
         crear_agentes(cuenta_demo["dev1@marketplace.test"])
+        permisos_db.aprovisionar()
+    finally:
+        consultar("SELECT RELEASE_LOCK('marketplace_instalacion')", uno=True)
+
+
+def main():
+    try:
+        with create_app().app_context():
+            instalar()
+    except ErrorDb as error:
+        raise RuntimeError(f"La instalación MySQL falló con el código {error.errno}.") from None
     print("Esquema y datos de demostración disponibles.", flush=True)
 
 
