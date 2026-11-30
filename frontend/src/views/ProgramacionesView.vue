@@ -11,6 +11,7 @@ const formulario = ref({ agente_id: "", tipo: "recurrente", intervalo_segundos: 
 const ocupado = ref(false);
 const mensaje = ref("");
 const error = ref("");
+const aviso = ref("");
 const operacion = nuevaOperacion();
 
 async function cargar() {
@@ -28,13 +29,19 @@ async function cargar() {
 onMounted(async () => {
   ocupado.value = true;
   try {
-    agentes.value = (await api("/catalogo")).agentes;
+    const [catalogo, listado] = await Promise.all([api("/catalogo"), api("/programaciones")]);
+    agentes.value = catalogo.agentes;
+    programas.value = listado.programaciones;
     const sugerido = Number(route.query.agente);
     if (Number.isSafeInteger(sugerido) && sugerido > 0 && !agentes.value.some((agente) => agente.id === sugerido)) {
-      agentes.value.unshift((await api("/catalogo/" + sugerido)).agente);
+      try {
+        agentes.value.unshift((await api("/catalogo/" + sugerido)).agente);
+      } catch (problema) {
+        if (problema.estado !== 404) throw problema;
+        aviso.value = "El agente de este enlace ya no está disponible. Puedes seleccionar otro o revisar tus programaciones.";
+      }
     }
     if (agentes.value.some((agente) => agente.id === sugerido)) formulario.value.agente_id = sugerido;
-    await cargar();
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -83,6 +90,7 @@ async function alternar(programa) {
     <button class="btn btn-outline-primary" :disabled="ocupado" @click="cargar">Actualizar</button>
   </div>
   <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
+  <p v-if="aviso" class="alert alert-warning" role="status">{{ aviso }}</p>
   <p v-if="mensaje" class="alert alert-success" role="status">{{ mensaje }}</p>
 
   <div class="row g-3">
@@ -134,7 +142,7 @@ async function alternar(programa) {
                   <span v-if="programa.tipo === 'recurrente'">Intervalo de {{ programa.intervalo_segundos }} s</span>
                   <span v-else>Por encima de {{ usd(programa.umbral_centavos) }}</span>
                 </div>
-                <span class="etiqueta mt-2">{{ estados[programa.ultimo_estado] }}</span>
+                <span class="etiqueta mt-2">{{ programa.ultimo_estado === "en_cola" ? "Disparo registrado" : estados[programa.ultimo_estado] }}</span>
                 <div v-if="programa.activa && programa.tipo === 'recurrente'" class="small dato mt-1">Próximo ciclo {{ fecha(programa.proxima_en) }}</div>
               </div>
               <button class="btn btn-sm btn-outline-secondary" :disabled="ocupado" @click="alternar(programa)">

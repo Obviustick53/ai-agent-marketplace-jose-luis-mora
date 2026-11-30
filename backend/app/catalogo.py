@@ -17,11 +17,13 @@ def ficha(fila):
 
 
 def publicados(termino: str, cursor: int):
-    filtro = f"%{termino}%"
+    literal = termino.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+    filtro = f"%{literal}%"
     filas = consultar(
         f"""SELECT {CAMPOS} FROM agentes a JOIN cuentas c ON c.id = a.autor_id
             WHERE a.estado = 'aprobado' AND c.estado = 'activo' AND a.id < %s
-              AND (a.nombre LIKE %s OR a.categoria LIKE %s OR a.descripcion LIKE %s)
+              AND (a.nombre LIKE %s ESCAPE '!' OR a.categoria LIKE %s ESCAPE '!'
+                   OR a.descripcion LIKE %s ESCAPE '!')
             ORDER BY a.id DESC LIMIT 51""",
         (cursor, filtro, filtro, filtro),
     )

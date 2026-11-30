@@ -1,5 +1,5 @@
 """API de operaciones del monedero, las ejecuciones y la programación."""
-from flask import Blueprint, abort, g, jsonify
+from flask import Blueprint, abort, g, jsonify, url_for
 
 from . import catalogo, creditos, ejecuciones, programaciones, validacion
 from .db import consultar
@@ -55,7 +55,7 @@ def detalle(ejecucion_id):
     return jsonify(ejecucion=ejecuciones.obtener(usuario_actual()["id"], ejecucion_id))
 
 
-def _invocar(agente):
+def _invocar(agente, ruta_resultado="api_claves.estado_ejecucion"):
     if agente is None:
         abort(404, description="El agente no está publicado.")
     cuenta_id = g.titular_clave["id"]
@@ -63,8 +63,17 @@ def _invocar(agente):
     prompt = validacion.texto(validacion.objeto().get("prompt"), "El prompt", 2000)
     ejecucion_id, nueva = ejecuciones.solicitar(cuenta_id, agente, prompt, validacion.identificador_cliente())
     respuesta = jsonify(ejecucion=ejecuciones.obtener(cuenta_id, ejecucion_id))
-    respuesta.headers["Location"] = f"/api/v1/ejecuciones/{ejecucion_id}"
+    respuesta.headers["Location"] = url_for(ruta_resultado, ejecucion_id=ejecucion_id)
     return respuesta, 202 if nueva else 200
+
+
+@bp.post("/ejecuciones/agentes/<int:agente_id>")
+@negocio_requerido
+@clave_requerida
+def invocar_en_sesion(agente_id):
+    if g.titular_clave["id"] != usuario_actual()["id"]:
+        abort(403, description="La clave de API pertenece a otra cuenta. Usa la clave de tu perfil.")
+    return _invocar(catalogo.publicado(agente_id), "operaciones.detalle")
 
 
 @bp_claves.post("/agentes/<int:agente_id>/ejecutar")

@@ -6,7 +6,7 @@ import re
 import secrets
 import time
 
-from flask import abort, current_app, g, request, session
+from flask import abort, current_app, g, jsonify, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .db import consultar, ejecutar, transaccion
@@ -77,7 +77,10 @@ def verificar_csrf():
     esperado = session.get("csrf", "").encode()
     recibido = request.headers.get("X-CSRF-Token", "").encode()
     if not esperado or not hmac.compare_digest(esperado, recibido):
-        abort(403, description="Actualice la página para renovar la sesión del formulario.")
+        return jsonify(
+            codigo="csrf_invalido",
+            error="La sesión del formulario cambió. Comprueba tu cuenta y vuelve a enviar la solicitud.",
+        ), 403
 
 
 def rol_requerido(*roles):

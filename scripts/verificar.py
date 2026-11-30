@@ -140,6 +140,8 @@ def validar(base, buzon, config):
     registro = {"nombre": "Revisión de prueba", "email": email, "password": password, "rol": "empresa"}
     anonimo.post("/api/auth/registro", registro, 403, csrf=False)
     anonimo.post("/api/auth/registro", {**registro, "rol": "admin"}, 422)
+    for correo_invalido in ("qa..local@marketplace.test", "qa@sub..marketplace.test"):
+        anonimo.post("/api/auth/registro", {**registro, "email": correo_invalido}, 422)
     anonimo.post("/api/auth/registro", {**registro, "referido": perfil["codigo_referido"]}, 201)
     anonimo.ingresar(email, password, 403)
     solicitud = next(item for item in admin.pedir("/api/admin/cuentas")["cuentas"] if item["email"] == email)
@@ -171,7 +173,7 @@ def validar(base, buzon, config):
     assert any(modelo["id"] == "simulado/eco-1" for modelo in modelos)
     slug = f"prueba-{sufijo}"
     ficha = {
-        "nombre": "Agente de verificación " + sufijo,
+        "nombre": "Agente de verificación 100% " + sufijo,
         "descripcion": "Ejemplo ficticio para validar la publicación, ejecución y programación.",
         "categoria": "Validación",
         "modelo": "simulado/eco-1",
@@ -183,6 +185,9 @@ def validar(base, buzon, config):
     otro_admin.post(f"/api/admin/agentes/{agente}/decision", {"aceptar": True})
     publicado = anonimo.pedir(f"/api/catalogo/{agente}")["agente"]
     assert publicado["endpoint_prueba"] == f"/api/v1/prueba/{slug}"
+    filtrados = anonimo.pedir("/api/catalogo?q=%25")["agentes"]
+    assert any(ficha["id"] == agente for ficha in filtrados)
+    assert all("%" in " ".join((ficha["nombre"], ficha["descripcion"], ficha["categoria"])) for ficha in filtrados)
     segundo = desarrollador.post("/api/agentes", {**ficha, "slug_prueba": slug + "-r"}, 201)["id"]
     admin.post(f"/api/admin/agentes/{segundo}/decision", {"aceptar": False})
     anonimo.pedir(f"/api/catalogo/{segundo}", 404)
@@ -194,6 +199,10 @@ def validar(base, buzon, config):
     prompt = {"prompt": "Mensaje ficticio para la prueba de eco"}
     api.post(endpoint, prompt, 401)
     api.post(endpoint, prompt, 409, clave=clave)
+    endpoint_web = f"/api/ejecuciones/agentes/{agente}"
+    clave_referidor = clave_correo(buzon, "empresa1@marketplace.test")
+    usuario.post(endpoint_web, prompt, 403, clave=clave_referidor)
+    assert usuario.saldo() == 0
     saldo_ref = referidor.saldo()
     idem_transferencia = uuid4().hex
     envio = transferir(referidor, email, 2000, operacion=idem_transferencia)
@@ -210,6 +219,8 @@ def validar(base, buzon, config):
         ]
         ids = [solicitud.result()["ejecucion"]["id"] for solicitud in solicitudes]
     assert ids[0] == ids[1]
+    desde_web = usuario.post(endpoint_web, prompt, 200, clave=clave, operacion=idem_ejecucion)
+    assert desde_web["ejecucion"]["id"] == ids[0]
     ejecucion = esperar(lambda: completada(usuario, ids[0]), "la ejecución manual")
     assert ejecucion["estado"] == "completada" and prompt["prompt"] in ejecucion["resultado"]
     assert usuario.saldo() == 1875

@@ -49,8 +49,10 @@ async function ejecutar() {
   ejecucion.value = null;
   const cuerpo = { prompt: prompt.value };
   try {
-    const ruta = "/v1/agentes/" + agente.value.id + "/ejecutar";
-    const datos = await api(ruta, { metodo: "POST", cuerpo, clave: clave.value.trim(), operacion: operacion.clave(cuerpo) });
+    const ruta = "/ejecuciones/agentes/" + agente.value.id;
+    const datos = await api(ruta, {
+      metodo: "POST", cuerpo, clave: clave.value.trim(), conSesion: true, operacion: operacion.clave(cuerpo),
+    });
     ejecucion.value = datos.ejecucion;
     operacion.terminar();
     clave.value = "";
@@ -92,7 +94,7 @@ async function ejecutar() {
           </div>
           <div class="mb-3">
             <label class="form-label" for="clave">Clave de API</label>
-            <input id="clave" v-model="clave" type="password" class="form-control" placeholder="mkt_…" autocomplete="off" maxlength="47" required />
+            <input id="clave" v-model="clave" type="password" class="form-control" placeholder="mkt_…" autocomplete="off" maxlength="80" required />
             <div class="form-text">Usa la clave que recibiste en el buzón de pruebas.</div>
           </div>
           <div class="d-flex flex-wrap gap-2">

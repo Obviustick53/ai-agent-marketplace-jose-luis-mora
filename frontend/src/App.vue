@@ -1,11 +1,41 @@
 <script setup>
-import { ref } from "vue";
+import { onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { sesion } from "@/sesion";
+import { SESION_INVALIDA } from "@/api";
+import { CAMBIO_SESION, sesion } from "@/sesion";
 import { negocio } from "@/formato";
 
 const router = useRouter();
 const error = ref("");
+
+async function refrescarSesion() {
+  try {
+    await sesion.cargar();
+    const { meta } = router.currentRoute.value;
+    const usuario = sesion.usuario;
+    if (meta.sesion && !usuario) {
+      await router.replace({ name: "ingresar" });
+    } else if ((meta.rol && usuario?.rol !== meta.rol) || (meta.negocio && !negocio(usuario?.rol))) {
+      await router.replace({ name: "panel" });
+    }
+  } catch (problema) {
+    error.value = problema.message;
+  }
+}
+
+function sincronizar(evento) {
+  if (evento.key === CAMBIO_SESION) refrescarSesion();
+}
+
+onMounted(() => {
+  window.addEventListener("storage", sincronizar);
+  window.addEventListener(SESION_INVALIDA, refrescarSesion);
+});
+
+onUnmounted(() => {
+  window.removeEventListener("storage", sincronizar);
+  window.removeEventListener(SESION_INVALIDA, refrescarSesion);
+});
 
 async function salir() {
   error.value = "";
@@ -49,6 +79,6 @@ async function salir() {
 
   <main id="contenido" class="container py-4 py-lg-5">
     <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
-    <RouterView :key="$route.path" />
+    <RouterView :key="$route.path + ':' + (sesion.usuario?.id ?? 'visita')" />
   </main>
 </template>

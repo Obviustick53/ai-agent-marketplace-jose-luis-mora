@@ -32,7 +32,7 @@ const router = createRouter({
 });
 
 router.beforeEach(async (destino) => {
-  if (!sesion.cargada) await sesion.cargar().catch(() => {});
+  if (!sesion.cargada || destino.meta.sesion) await sesion.cargar().catch(() => {});
   if (destino.meta.sesion && !sesion.usuario) return { name: "ingresar" };
   if (destino.meta.rol && sesion.usuario?.rol !== destino.meta.rol) return { name: "panel" };
   if (destino.meta.negocio && !negocio(sesion.usuario?.rol)) return { name: "panel" };

@@ -5,7 +5,9 @@ import secrets
 from flask import abort, request
 
 MONTO_MAXIMO = 100_000_000
-CORREO = re.compile(r"[a-z0-9.!#$%&'*+/=?^_{}|~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}")
+ATOMO_CORREO = r"[a-z0-9!#$%&'*+/=?^_{}|~-]+"
+ETIQUETA_DOMINIO = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+CORREO = re.compile(rf"{ATOMO_CORREO}(?:\.{ATOMO_CORREO})*@(?:{ETIQUETA_DOMINIO}\.)+[a-z]{{2,63}}")
 IDENTIFICADOR = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 
